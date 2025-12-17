@@ -1,0 +1,140 @@
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+from sklearn.datasets import load_iris
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import LabelEncoder
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
+from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import accuracy_score, confusion_matrix, classification_report,roc_curve, auc, log_loss, precision_score, recall_score, f1_score
+from itertools import combinations
+from sklearn.preprocessing import label_binarize
+from sklearn.neighbors import KNeighborsClassifier
+from sklearn.cluster import KMeans
+from sklearn.decomposition import PCA
+
+
+df = pd.read_csv("C:\\Users\\kaziem\\Downloads\\Health_conditions.csv")
+print("\nStatistical Summary:")
+print(df.describe())
+# df = df.dropna()
+# plt.figure()
+sns.histplot(df['ESTIMATE'], bins=20)
+plt.title("Distribution of Health Condition Percentage")
+plt.xlabel("Percentage")
+plt.ylabel("Frequency")
+plt.show()
+plt.figure()
+sns.boxplot(y=df['ESTIMATE'])
+plt.title("Outlier Detection Using Boxplot")
+plt.ylabel("Health Condition Percentage")
+plt.show()
+Q1 = df['ESTIMATE'].quantile(0.25)
+Q3 = df['ESTIMATE'].quantile(0.75)
+IQR = Q3 - Q1
+lower_bound = Q1 - 1.5 * IQR
+upper_bound = Q3 + 1.5 * IQR
+outliers = df[(df['ESTIMATE'] < lower_bound) | (df['ESTIMATE'] > upper_bound)]
+print("\nNumber of Outliers Detected:", outliers.shape[0])
+plt.figure()
+sns.heatmap(df.select_dtypes(include=np.number).corr(), annot=True, cmap='coolwarm')
+plt.title("Correlation Heatmap")
+plt.show()
+
+# 1)Prediction of Child Health Condition Estimates Using Regression
+X = df[['AGE_NUM','YEAR_NUM','SE']]
+y = df['ESTIMATE']
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2)
+model = LinearRegression()
+model.fit(X_train, y_train)
+y_pred = model.predict(X_test)
+print("MAE: ",mean_absolute_error(y_test, y_pred))
+print("MSE: ",mean_squared_error(y_test, y_pred))
+print("RMSE: ",np.sqrt(mean_squared_error(y_test, y_pred)))
+print("R2_error: ",r2_score(y_test, y_pred))
+plt.figure(figsize=(7,5))
+plt.scatter(y_test, y_pred, color='royalblue', alpha=0.7, edgecolors='black')
+plt.plot([y_test.min(), y_test.max()],
+         [y_test.min(), y_test.max()],
+         color='darkred', linewidth=2)
+plt.xlabel("Actual Health Condition Estimate")
+plt.ylabel("Predicted Health Condition Estimate")
+plt.title("Actual vs Predicted Health Condition Estimates")
+plt.grid(True)
+plt.show()
+
+# 2)"Visualizing Actual vs Predicted Risk Levels"
+df['Risk'] = pd.cut(df['ESTIMATE'], bins=[0,20,40,100], labels=['Low','Medium','High'])
+le = LabelEncoder()
+df['Risk'] = le.fit_transform(df['Risk'])
+X = df[['AGE_NUM','YEAR_NUM']]
+y = df['Risk']
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2)
+model = KNeighborsClassifier()
+model.fit(X_train, y_train)
+y_pred = model.predict(X_test)
+print(accuracy_score(y_test, y_pred))
+print(confusion_matrix(y_test, y_pred))
+plt.figure(figsize=(8,6))
+plt.scatter(X_test['AGE_NUM'], X_test['YEAR_NUM'], c=y_test, cmap='viridis', s=100, label='Actual', edgecolor='k')
+plt.scatter(X_test['AGE_NUM'], X_test['YEAR_NUM'], c=y_pred, cmap='cool', s=50, marker='x', label='Predicted')
+plt.xlabel("Age")
+plt.ylabel("Year Number")
+plt.title("Actual vs Predicted Risk Levels")
+plt.legend()
+plt.show()
+
+# 3)"3D Clustering of Health Estimates by Age and Year"
+X = df[['ESTIMATE','AGE_NUM','YEAR_NUM']]
+kmeans = KMeans(n_clusters=3, random_state=0)
+clusters = kmeans.fit_predict(X)
+fig = plt.figure(figsize=(8,6))
+ax = fig.add_subplot(111, projection='3d')
+ax.scatter(X['AGE_NUM'], X['YEAR_NUM'], X['ESTIMATE'], c=clusters, cmap='viridis', s=50)
+ax.set_xlabel("Age")
+ax.set_ylabel("Year Number")
+ax.set_zlabel("Health Estimate")
+ax.set_title("3D Clustering of Health Estimates")
+plt.show()
+
+
+# 4) PCA-Based Visualization of Health Data
+X = df[['ESTIMATE','AGE_NUM','YEAR_NUM','SE']]
+X_scaled = StandardScaler().fit_transform(X)
+pca = PCA(n_components=2)
+X_pca = pca.fit_transform(X_scaled)
+plt.figure(figsize=(8,6))
+plt.scatter(X_pca[:,0], X_pca[:,1], c=df['ESTIMATE'], cmap='plasma', s=70, alpha=0.8)
+plt.xlabel("Principal Component 1")
+plt.ylabel("Principal Component 2")
+plt.title("PCA Projection of Health Data")
+plt.colorbar(label="Health Estimate")
+plt.show()
+
+# 5)Cross-Validation Stability of Random Forest Regression Model
+from sklearn.ensemble import RandomForestRegressor
+from sklearn.model_selection import cross_val_score
+X = df[['AGE_NUM','YEAR_NUM','SE']]
+y = df['ESTIMATE']
+model = RandomForestRegressor()
+scores = cross_val_score(model, X, y, cv=5, scoring='r2')
+print(np.mean(scores))
+plt.figure(figsize=(8,5))
+plt.plot(range(1,6), scores,marker='o',linewidth=3,color='#6A1B9A')
+plt.scatter(range(1,6), scores,s=120,color='#FF9800',zorder=3)
+plt.axhline(np.mean(scores),linestyle='--',color='#2E7D32',label='Mean R²')
+plt.xlabel("Cross-Validation Fold")
+plt.ylabel("R² Score")
+plt.title("Random Forest Cross-Validation Performance")
+plt.legend()
+plt.grid(alpha=0.25)
+plt.show()
+
+
+
+
+
+
+
